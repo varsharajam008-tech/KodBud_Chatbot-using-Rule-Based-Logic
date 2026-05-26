@@ -1,0 +1,378 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans, 'Segoe UI', sans-serif); background: transparent; }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 580px;
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-lg);
+    overflow: hidden;
+    background: var(--color-background-primary);
+  }
+
+  /* Header */
+  #header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 0.5px solid var(--color-border-tertiary);
+    background: var(--color-background-secondary);
+  }
+  #bot-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: #1D9E75;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  #header-info h2 { font-size: 15px; font-weight: 500; color: var(--color-text-primary); }
+  #header-info p  { font-size: 12px; color: var(--color-text-secondary); }
+  #status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #1D9E75; margin-left: auto;
+    box-shadow: 0 0 0 2px #9FE1CB;
+  }
+  #mode-badge {
+    font-size: 11px; padding: 3px 9px;
+    border-radius: 20px;
+    border: 0.5px solid var(--color-border-tertiary);
+    color: var(--color-text-secondary);
+    margin-left: 8px;
+  }
+
+  /* Messages */
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+  #messages::-webkit-scrollbar { width: 4px; }
+  #messages::-webkit-scrollbar-thumb { background: var(--color-border-tertiary); border-radius: 4px; }
+
+  .msg-row { display: flex; gap: 10px; align-items: flex-end; }
+  .msg-row.user { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+  }
+  .avatar.bot { background: #E1F5EE; color: #0F6E56; border: 0.5px solid #9FE1CB; }
+  .avatar.user { background: #EEEDFE; color: #534AB7; border: 0.5px solid #CECBF6; }
+
+  .bubble {
+    max-width: 72%;
+    padding: 9px 13px;
+    border-radius: 14px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--color-text-primary);
+  }
+  .bubble.bot {
+    background: var(--color-background-secondary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-bottom-left-radius: 4px;
+  }
+  .bubble.user {
+    background: #1D9E75;
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+
+  .tag {
+    display: inline-block;
+    font-size: 10px; padding: 2px 7px;
+    border-radius: 10px; margin-bottom: 4px;
+    font-weight: 500;
+  }
+  .tag.rule { background: #E1F5EE; color: #0F6E56; }
+  .tag.ai   { background: #EEEDFE; color: #534AB7; }
+
+  /* Typing indicator */
+  #typing { display: none; }
+  #typing .bubble { display: flex; align-items: center; gap: 4px; padding: 11px 14px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-secondary); animation: bounce 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+
+  /* Quick replies */
+  #quick-replies {
+    padding: 0 16px 10px;
+    display: flex; gap: 7px; flex-wrap: wrap;
+  }
+  .qr-btn {
+    font-size: 12px; padding: 5px 12px;
+    border-radius: 16px;
+    border: 0.5px solid var(--color-border-secondary);
+    background: var(--color-background-primary);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .qr-btn:hover { background: var(--color-background-secondary); color: var(--color-text-primary); }
+
+  /* Input bar */
+  #input-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px;
+    border-top: 0.5px solid var(--color-border-tertiary);
+    background: var(--color-background-primary);
+  }
+  #user-input {
+    flex: 1; font-size: 13.5px; padding: 9px 13px;
+    border-radius: 20px;
+    border: 0.5px solid var(--color-border-secondary);
+    background: var(--color-background-secondary);
+    color: var(--color-text-primary);
+    outline: none;
+    transition: border 0.15s;
+  }
+  #user-input:focus { border-color: #1D9E75; }
+  #send-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: #1D9E75; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: opacity 0.15s;
+    flex-shrink: 0;
+  }
+  #send-btn:hover { opacity: 0.85; }
+  #send-btn svg { width: 16px; height: 16px; fill: white; }
+  #send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div id="bot-avatar">🤖</div>
+    <div id="header-info">
+      <h2>RuleBot AI</h2>
+      <p>Rule-based + Claude AI</p>
+    </div>
+    <span id="mode-badge">Hybrid Mode</span>
+    <div id="status-dot"></div>
+  </div>
+
+  <div id="messages">
+    <div class="msg-row">
+      <div class="avatar bot">🤖</div>
+      <div>
+        <div class="tag rule">Rule-based</div>
+        <div class="bubble bot">
+          👋 Hello! I'm <strong>RuleBot AI</strong> — a hybrid chatbot.<br><br>
+          I handle greetings &amp; FAQs with rule-based logic, and use Claude AI for everything else. Try asking me anything!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="typing" class="msg-row">
+    <div class="avatar bot">🤖</div>
+    <div class="bubble bot">
+      <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+    </div>
+  </div>
+
+  <div id="quick-replies">
+    <button class="qr-btn" onclick="sendQuick('Hello!')">👋 Hello</button>
+    <button class="qr-btn" onclick="sendQuick('What can you do?')">🤔 What can you do?</button>
+    <button class="qr-btn" onclick="sendQuick('Who made you?')">🛠️ Who made you?</button>
+    <button class="qr-btn" onclick="sendQuick('Tell me a fun fact')">🎲 Fun fact</button>
+    <button class="qr-btn" onclick="sendQuick('Goodbye!')">👋 Bye</button>
+  </div>
+
+  <div id="input-bar">
+    <input id="user-input" type="text" placeholder="Type a message..." autocomplete="off" />
+    <button id="send-btn" onclick="handleSend()">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M2 12L22 2L12 22L10 14L2 12Z"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+const RULES = {
+  greetings: {
+    patterns: ['hello','hi','hey','howdy','good morning','good evening','good afternoon','what\'s up','wassup','sup','yo'],
+    responses: [
+      "Hello there! 👋 Great to meet you! How can I assist you today?",
+      "Hi! I'm RuleBot AI — here to help. What's on your mind?",
+      "Hey! Glad you're here. Ask me anything — greetings I handle by rules, tricky stuff goes to Claude AI!"
+    ]
+  },
+  farewell: {
+    patterns: ['bye','goodbye','see you','take care','later','farewell','ciao','adios','ttyl','good night','gn'],
+    responses: [
+      "Goodbye! 👋 It was lovely chatting with you. Come back anytime!",
+      "See you later! Have a wonderful day! 🌟",
+      "Take care! Remember, I'm always here if you need me. Bye! 👋"
+    ]
+  },
+  thanks: {
+    patterns: ['thanks','thank you','thank u','thx','ty','cheers','appreciate it','grateful'],
+    responses: [
+      "You're very welcome! 😊 Happy to help!",
+      "Anytime! That's what I'm here for. 🤖",
+      "Glad I could help! Feel free to ask anything else."
+    ]
+  },
+  howAreYou: {
+    patterns: ['how are you','how do you do','how are you doing','how r u','how\'s it going','you okay'],
+    responses: [
+      "I'm doing great, thanks for asking! 😊 As an AI, I'm always ready to chat. How about you?",
+      "Running at 100% capacity! 🤖 Ready to answer your questions. How can I help?",
+      "Fantastic! Every conversation is a delight. What can I do for you?"
+    ]
+  },
+  whatCanYouDo: {
+    patterns: ['what can you do','your features','capabilities','help me','what do you know','how can you help'],
+    responses: [
+      "Great question! Here's what I do:\n\n🔹 Rule-based: Handle greetings, FAQs, and common phrases instantly\n🔹 AI-powered: Answer complex questions using Claude AI\n🔹 Hybrid: Combines both for the best experience!\n\nAsk me anything! 🚀"
+    ]
+  },
+  whoAreYou: {
+    patterns: ['who are you','what are you','your name','tell me about yourself','what is your name'],
+    responses: [
+      "I'm RuleBot AI — a hybrid chatbot! 🤖\n\nI use:\n• Dictionary/rule-based logic for FAQs & greetings\n• Claude AI (claude-sonnet-4-20250514) for complex queries\n\nBuilt to demonstrate both approaches working together!"
+    ]
+  },
+  whoMadeYou: {
+    patterns: ['who made you','who created you','who built you','your creator','who designed you','made by'],
+    responses: [
+      "I was built as a demonstration of rule-based + AI chatbot architecture! 🛠️\n\nThe rule engine is powered by pattern matching (if-else / dictionary logic), while complex questions are handled by Anthropic's Claude AI."
+    ]
+  },
+  joke: {
+    patterns: ['joke','make me laugh','funny','tell me something funny'],
+    responses: [
+      "Why do programmers prefer dark mode? 😄\n\nBecause light attracts bugs!",
+      "Why did the chatbot go to school? 🤖\n\nTo improve its language model!",
+      "How does a computer get drunk? 🍺\n\nIt takes screenshots!"
+    ]
+  },
+  funFact: {
+    patterns: ['fun fact','interesting fact','did you know','tell me something interesting','fact'],
+    responses: [
+      "🎲 Fun fact: The first chatbot, ELIZA, was created in 1966 at MIT and could simulate conversations by pattern matching — just like my rule engine!",
+      "🎲 Did you know? It's estimated that over 80% of routine customer service questions can be answered by rule-based chatbots — no AI needed!",
+      "🎲 Fun fact: The word 'robot' comes from the Czech word 'robota' meaning 'forced labor' — coined in a 1920 play!"
+    ]
+  }
+};
+
+function matchRule(text) {
+  const lower = text.toLowerCase().trim();
+  for (const [category, data] of Object.entries(RULES)) {
+    for (const pattern of data.patterns) {
+      if (lower.includes(pattern)) {
+        const arr = data.responses;
+        return { text: arr[Math.floor(Math.random() * arr.length)], type: 'rule' };
+      }
+    }
+  }
+  return null;
+}
+
+const messagesEl = document.getElementById('messages');
+const typingEl   = document.getElementById('typing');
+const inputEl    = document.getElementById('user-input');
+const sendBtn    = document.getElementById('send-btn');
+
+let conversationHistory = [];
+
+function appendMessage(text, sender, tag) {
+  const row = document.createElement('div');
+  row.className = 'msg-row' + (sender === 'user' ? ' user' : '');
+  const av = document.createElement('div');
+  av.className = 'avatar ' + sender;
+  av.textContent = sender === 'user' ? '🧑' : '🤖';
+  const right = document.createElement('div');
+  if (tag) {
+    const t = document.createElement('div');
+    t.className = 'tag ' + tag;
+    t.textContent = tag === 'rule' ? '⚡ Rule-based' : '🧠 Claude AI';
+    right.appendChild(t);
+  }
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble ' + sender;
+  bubble.innerHTML = text.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  right.appendChild(bubble);
+  if (sender === 'user') { row.appendChild(right); row.appendChild(av); }
+  else { row.appendChild(av); row.appendChild(right); }
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function showTyping() {
+  typingEl.style.display = 'flex';
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+function hideTyping() { typingEl.style.display = 'none'; }
+
+async function callClaudeAI(userText) {
+  conversationHistory.push({ role: 'user', content: userText });
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system: 'You are RuleBot AI, a friendly and helpful assistant. Keep responses concise, clear, and engaging. Use simple formatting. You are part of a demonstration of rule-based + AI chatbot architecture.',
+      messages: conversationHistory
+    })
+  });
+  const data = await response.json();
+  const reply = data.content?.[0]?.text || 'I encountered an issue. Please try again!';
+  conversationHistory.push({ role: 'assistant', content: reply });
+  return reply;
+}
+
+async function handleSend() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+  inputEl.value = '';
+  sendBtn.disabled = true;
+
+  appendMessage(text, 'user', null);
+
+  const ruleMatch = matchRule(text);
+  if (ruleMatch) {
+    showTyping();
+    await new Promise(r => setTimeout(r, 600));
+    hideTyping();
+    appendMessage(ruleMatch.text, 'bot', 'rule');
+  } else {
+    showTyping();
+    try {
+      const aiReply = await callClaudeAI(text);
+      hideTyping();
+      appendMessage(aiReply, 'bot', 'ai');
+    } catch(e) {
+      hideTyping();
+      appendMessage("Hmm, I couldn't reach Claude AI right now. Try asking a greeting or FAQ instead!", 'bot', 'rule');
+    }
+  }
+  sendBtn.disabled = false;
+  inputEl.focus();
+}
+
+function sendQuick(text) {
+  inputEl.value = text;
+  handleSend();
+}
+
+inputEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) handleSend(); });
+inputEl.focus();
+</script>
+</body>
+</html>
